@@ -44,6 +44,25 @@ It is a personal project: it is labelled as not affiliated with USEK, never conn
 
 6. Open http://localhost:3000, click **Ask AI**, enter your password.
 
+## Free public link from your PC (npm run share)
+
+Uses the free Ollama app on your computer and gives you a public https link through a free Cloudflare tunnel. Your PC must stay on with the window open.
+
+1. Do the steps above (Ollama, `ollama pull gemma3`, `.env`, `npm ci`).
+2. Install the tunnel tool once:
+
+   ```powershell
+   winget install Cloudflare.cloudflared
+   ```
+
+3. Start everything:
+
+   ```powershell
+   npm run share
+   ```
+
+4. Open the **Public link** it prints (https://....trycloudflare.com). The link changes every time you restart. Press Ctrl+C to stop.
+
 ## Run it on Render with Ollama Cloud
 
 A Render server can't reach the Ollama app on your laptop, so online it uses Ollama Cloud.
