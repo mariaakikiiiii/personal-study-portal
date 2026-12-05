@@ -160,3 +160,71 @@ test('password boundary, models, streaming chat, uploads, history, regenerate an
     server.close();
   }
 });
+
+// A fake OpenAI-compatible API (how Gemini, Groq and OpenRouter answer).
+test('free OpenAI-compatible provider: model list, streaming, images, rate limit', async () => {
+  const state = {received: null, auth: null, limit: false};
+  const server = http.createServer(async (req, res) => {
+    let raw = '';
+    for await (const b of req) raw += b;
+    state.auth = req.headers.authorization;
+    res.setHeader('Content-Type', 'application/json');
+    if (req.url === '/v1/models') return res.end(JSON.stringify({data: [{id: 'models/gemini-2.5-flash'}, {id: 'models/text-embedding-004'}, {id: 'models/gemma-3-27b-it'}]}));
+    if (req.url === '/v1/chat/completions') {
+      state.received = JSON.parse(raw);
+      if (state.limit) { res.statusCode = 429; return res.end(JSON.stringify({error: {message: 'quota'}})); }
+      res.setHeader('Content-Type', 'text/event-stream');
+      for (const w of ['Free ', 'answer']) res.write(`data: ${JSON.stringify({choices: [{delta: {content: w}}]})}\n\n`);
+      res.write(`data: ${JSON.stringify({choices: [{delta: {}}], usage: {completion_tokens: 2}})}\n\n`);
+      return res.end('data: [DONE]\n\n');
+    }
+    res.statusCode = 404;
+    res.end('{}');
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const child = spawn(process.execPath, ['server.mjs'], {
+    env: {...process.env, PORT: '3097', NODE_ENV: 'test', CHAT_PASSWORD: 'test-only-long-password', AI_PROVIDER: 'openai', AI_BASE_URL: `http://127.0.0.1:${server.address().port}/v1`, AI_API_KEY: 'free-key', AI_MODEL: '', OLLAMA_HOST: '', OLLAMA_API_KEY: ''},
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  try {
+    await Promise.race([once(child.stdout, 'data'), new Promise((_, reject) => setTimeout(() => reject(Error('Server startup timeout')), 10000).unref())]);
+    const base = 'http://127.0.0.1:3097';
+    let r = await fetch(base + '/api/login', {method: 'POST', headers: {'X-Study-Request': '1', 'Content-Type': 'application/json'}, body: JSON.stringify({password: 'test-only-long-password'})});
+    const cookie = r.headers.get('set-cookie').split(';')[0];
+    const auth = {'X-Study-Request': '1', Cookie: cookie};
+
+    const status = await (await fetch(base + '/api/status', {headers: {Cookie: cookie}})).json();
+    assert.equal(status.ok, true);
+    assert.deepEqual(status.models.map(m => m.name), ['gemini-2.5-flash', 'gemma-3-27b-it']); // embedding model hidden
+    assert.ok(status.defaultModel);
+    assert.equal(state.auth, 'Bearer free-key');
+
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aWQAAAABJRU5ErkJggg==', 'base64');
+    let form = new FormData();
+    form.append('message', 'What is this?');
+    form.append('model', 'gemini-2.5-flash');
+    form.append('files', new Blob([png]), 'diagram.png');
+    r = await fetch(base + '/api/chat', {method: 'POST', headers: auth, body: form});
+    assert.equal(r.status, 200);
+    const out = await readStream(r);
+    assert.equal(out.text, 'Free answer');
+    assert.equal(out.done.stats.tokens, 2);
+    assert.equal(state.received.model, 'gemini-2.5-flash');
+    assert.equal(state.received.stream, true);
+    const last = state.received.messages.at(-1);
+    assert.equal(last.content[0].text, 'What is this?');
+    assert.match(last.content[1].image_url.url, /^data:image\/png;base64,/);
+
+    state.limit = true;
+    form = new FormData();
+    form.append('message', 'Again');
+    form.append('model', 'gemini-2.5-flash');
+    r = await fetch(base + '/api/chat', {method: 'POST', headers: auth, body: form});
+    assert.equal(r.status, 502);
+    assert.match((await r.json()).error, /Free limit reached/);
+  } finally {
+    child.kill();
+    server.close();
+  }
+});

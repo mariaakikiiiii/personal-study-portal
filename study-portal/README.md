@@ -63,9 +63,26 @@ Uses the free Ollama app on your computer and gives you a public https link thro
 
 4. Open the **Public link** it prints (https://....trycloudflare.com). The link changes every time you restart. Press Ctrl+C to stop.
 
-## Run it on Render with Ollama Cloud
+## Free AI on the Render website (Google Gemini free tier)
 
-A Render server can't reach the Ollama app on your laptop, so online it uses Ollama Cloud.
+A Render server can't reach the Ollama app on your laptop, and Ollama Cloud needs a paid plan. For a free AI directly on the website, use the Gemini API free tier. It reads images too, and also offers Google's Gemma models (the same family as `gemma3` in Ollama).
+
+1. Get a free key at https://aistudio.google.com/apikey (sign in with a Google account → **Create API key**).
+2. In Render → your service → **Environment**, set:
+
+   | Variable | Value |
+   |---|---|
+   | `AI_PROVIDER` | `gemini` |
+   | `AI_API_KEY` | your Gemini key |
+   | `CHAT_PASSWORD` | your password, 16+ characters |
+   | `NODE_ENV` | `production` |
+
+   Leave `AI_MODEL` empty to use a free Flash model automatically; any model from the list in the assistant can be picked.
+3. Save. Render restarts the site; the assistant shows **Google Gemini (free tier) · connected**.
+
+Notes: free tiers have daily and per-minute limits (you'll see "Free limit reached" — wait a minute or pick another model). Google may use free-tier prompts to improve its products, so don't send private documents. Other free options: `AI_PROVIDER=groq` (key at console.groq.com/keys, fast, text only) or `AI_PROVIDER=openrouter` (key at openrouter.ai/keys, only free models are listed).
+
+## Run it on Render with Ollama Cloud (paid)
 
 1. Create an API key at https://ollama.com/settings/keys.
 2. On Render: New + → Web Service → connect the GitHub repo. Build command `npm ci`, start command `npm start`, health check `/healthz`.
@@ -86,6 +103,10 @@ A Render server can't reach the Ollama app on your laptop, so online it uses Oll
 | Variable | Meaning | Default |
 |---|---|---|
 | `CHAT_PASSWORD` | Password to unlock the AI (required, 16+ characters) | — |
+| `AI_PROVIDER` | `ollama`, `gemini`, `groq`, `openrouter` or `openai` | `ollama` |
+| `AI_API_KEY` | Key for Gemini / Groq / OpenRouter | — |
+| `AI_MODEL` | Default model for those providers | picked from the list |
+| `AI_BASE_URL` | Only for `AI_PROVIDER=openai` (any OpenAI-compatible API) | — |
 | `OLLAMA_HOST` | Where Ollama runs | local app, or Ollama Cloud when a key is set |
 | `OLLAMA_API_KEY` | Ollama Cloud key | — |
 | `OLLAMA_MODEL` | Default model | `gemma3` local / `gemma4:31b` cloud |
@@ -108,10 +129,10 @@ A Render server can't reach the Ollama app on your laptop, so online it uses Oll
 npm test
 ```
 
-Runs the server against a fake Ollama (nothing is sent to the internet).
+Runs the server against a fake Ollama and a fake Gemini-style API (nothing is sent to the internet).
 
 ## Privacy
 
 - Courses, notes, events and badges stay in your browser (localStorage).
 - Chats are kept in server memory for up to 4 hours and are cleared by *New chat*, *Lock*, or a server restart.
-- With the local Ollama app, questions and files never leave your computer. With Ollama Cloud they are sent to Ollama.
+- With the local Ollama app, questions and files never leave your computer. With Ollama Cloud, Gemini, Groq or OpenRouter they are sent to that service.

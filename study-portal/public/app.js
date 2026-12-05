@@ -629,13 +629,13 @@ function setStatus(kind, text) {
 }
 
 async function loadStatus() {
-  setStatus('wait', 'Connecting to Ollama…');
+  setStatus('wait', 'Connecting to the AI…');
   try {
     const s = await api('/api/status');
     ai.status = s;
     const sel = $('ai-model');
     const names = s.models.map(m => m.name);
-    if (!names.includes(s.defaultModel) && !names.includes(s.defaultModel + ':latest')) names.unshift(s.defaultModel);
+    if (s.defaultModel && !names.includes(s.defaultModel) && !names.includes(s.defaultModel + ':latest')) names.unshift(s.defaultModel);
     sel.innerHTML = names.map(n => {
       const m = s.models.find(x => x.name === n);
       const extra = m?.parameters ? ` · ${m.parameters}` : '';
@@ -646,10 +646,10 @@ async function loadStatus() {
 
     const banner = $('ai-banner');
     if (!s.ok) {
-      setStatus('error', `${s.mode === 'cloud' ? 'Ollama Cloud' : 'Local Ollama'} · offline`);
+      setStatus('error', `${s.label} · offline`);
       banner.hidden = false;
       banner.className = 'ai-banner warn';
-      banner.innerHTML = `<strong>Ollama is not reachable.</strong><span>${esc(s.error)}</span><button class="link" id="retry-status">${icon('redo')} Try again</button>`;
+      banner.innerHTML = `<strong>${esc(s.label)} is not reachable.</strong><span>${esc(s.error)}</span><button class="link" id="retry-status">${icon('redo')} Try again</button>`;
       $('retry-status').onclick = () => loadStatus();
     } else if (s.mode === 'local' && !s.models.length) {
       setStatus('error', 'Local Ollama · no models');
@@ -659,9 +659,9 @@ async function loadStatus() {
       $('retry-status').onclick = () => loadStatus();
     } else {
       banner.hidden = true;
-      setStatus('ok', `${s.mode === 'cloud' ? 'Ollama Cloud' : 'Local Ollama'} · connected`);
+      setStatus('ok', `${s.label} · connected`);
     }
-    $('side-status').textContent = s.ok ? `Connected to ${s.mode === 'cloud' ? 'Ollama Cloud' : 'local Ollama'}` : 'Ollama is offline';
+    $('side-status').textContent = s.ok ? `Connected to ${s.label}` : `${s.label} is offline`;
     checkVision();
   } catch (e) {
     setStatus('error', 'Status unavailable');

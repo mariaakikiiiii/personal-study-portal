@@ -6,6 +6,7 @@ import {randomBytes, createHash, timingSafeEqual} from 'node:crypto';
 import {existsSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import path from 'node:path';
+import {createProvider} from './providers.mjs';
 
 // ---------------------------------------------------------------------------
 // Configuration
@@ -20,23 +21,10 @@ if (!password || password.length < 16) {
   throw new Error('Set CHAT_PASSWORD to a unique password of at least 16 characters (see .env.example).');
 }
 
-const apiKey = (process.env.OLLAMA_API_KEY || '').trim();
-// OLLAMA_HOST wins. OLLAMA_CHAT_URL is still accepted for older setups.
-// Without either: Ollama Cloud when a key is set, otherwise the local Ollama app.
-const legacyUrl = (process.env.OLLAMA_CHAT_URL || '').replace(/\/api\/chat\/?$/, '');
-const ollamaHost = (process.env.OLLAMA_HOST || legacyUrl || (apiKey ? 'https://ollama.com' : 'http://127.0.0.1:11434'))
-  .replace(/\/+$/, '')
-  .replace(/^(?!https?:\/\/)/, 'http://');
-const isCloud = /(^|\.)ollama\.com$/i.test(new URL(ollamaHost).hostname);
-if (isCloud && !apiKey) throw new Error('Ollama Cloud needs OLLAMA_API_KEY. For the local Ollama app, set OLLAMA_HOST=http://127.0.0.1:11434.');
-
-const defaultModel = process.env.OLLAMA_MODEL || (isCloud ? 'gemma4:31b' : 'gemma3');
-const numCtx = Number(process.env.OLLAMA_NUM_CTX) || 8192;
-const keepAlive = process.env.OLLAMA_KEEP_ALIVE || '15m';
-const timeoutMs = (Number(process.env.OLLAMA_TIMEOUT_SECONDS) || 300) * 1000;
-
-const ollamaHeaders = {'Content-Type': 'application/json', ...(apiKey ? {Authorization: `Bearer ${apiKey}`} : {})};
-const ollama = (route, init = {}) => fetch(ollamaHost + route, {...init, headers: {...ollamaHeaders, ...init.headers}});
+// Ollama (local app or cloud) or a free OpenAI-compatible API such as Gemini. See providers.mjs.
+const ai = createProvider(process.env);
+const numCtx = ai.numCtx;
+const timeoutMs = (Number(process.env.AI_TIMEOUT_SECONDS || process.env.OLLAMA_TIMEOUT_SECONDS) || 300) * 1000;
 
 // ---------------------------------------------------------------------------
 // App + security middleware
@@ -128,69 +116,35 @@ app.get('/api/history', auth, (req, res) => {
 });
 
 // ---------------------------------------------------------------------------
-// Ollama: status and models
+// AI: status and models
 // ---------------------------------------------------------------------------
 let modelCache = {at: 0, list: null};
-const capabilityCache = new Map();
-
 async function listModels() {
   if (modelCache.list && Date.now() - modelCache.at < 60_000) return modelCache.list;
-  const r = await ollama('/api/tags', {signal: AbortSignal.timeout(8000)});
-  if (!r.ok) throw Object.assign(new Error(`Ollama returned status ${r.status}`), {status: r.status});
-  const data = await r.json();
-  const list = (data.models || []).map(m => ({
-    name: m.name || m.model,
-    size: m.size || 0,
-    family: m.details?.family || '',
-    parameters: m.details?.parameter_size || '',
-  })).filter(m => m.name).sort((a, b) => a.name.localeCompare(b.name));
+  const list = await ai.listModels();
   modelCache = {at: Date.now(), list};
   return list;
 }
-
-// Returns ['completion','vision',...] or null when Ollama cannot tell us.
-async function capabilities(model) {
-  if (capabilityCache.has(model)) return capabilityCache.get(model);
-  try {
-    const r = await ollama('/api/show', {method: 'POST', body: JSON.stringify({model}), signal: AbortSignal.timeout(8000)});
-    if (!r.ok) return null;
-    const data = await r.json();
-    const caps = Array.isArray(data.capabilities) ? data.capabilities
-      : data.projector_info || /clip|mllama|vision/i.test(JSON.stringify(data.details || {})) ? ['completion', 'vision'] : null;
-    capabilityCache.set(model, caps);
-    return caps;
-  } catch {
-    return null;
-  }
+// Some providers pick their default model from the model list.
+async function defaultModel() {
+  if (!ai.defaultModel) { try { await listModels(); } catch {} }
+  return ai.defaultModel;
 }
-
-function explainOllamaError(status, model, detail = '') {
-  if (status === 401 || status === 403) return 'Ollama rejected the API key or model access. Check OLLAMA_API_KEY.';
-  if (status === 402) return `Your Ollama account can't use "${model}" right now: it needs a paid plan, or your free usage has run out. Pick another model from the Model list, or check your plan and usage at ollama.com/settings.`;
-  if (status === 404) return isCloud
-    ? `Model "${model}" is not available on Ollama Cloud. Pick another model from the list.`
-    : `Model "${model}" is not installed. Run:  ollama pull ${model}`;
-  if (status === 429) return 'Ollama usage limit reached. Wait a little or check your plan.';
-  if (status >= 500) return `Ollama had a problem (status ${status}). Try again, or pick a smaller model.`;
-  return `Ollama returned status ${status}.${detail ? ` (${detail.slice(0, 200)})` : ''}`;
-}
-const unreachable = () => isCloud
-  ? 'Could not reach Ollama Cloud. Check your internet connection.'
-  : `Could not reach Ollama at ${ollamaHost}. Open the Ollama app (or run "ollama serve") and try again.`;
 
 app.get('/api/status', auth, async (_req, res) => {
-  const base = {host: isCloud ? 'Ollama Cloud' : ollamaHost, mode: isCloud ? 'cloud' : 'local', defaultModel};
+  const base = {label: ai.label, provider: ai.kind, mode: ai.local ? 'local' : 'cloud', host: ai.where};
   try {
     const models = await listModels();
-    const installed = models.some(m => m.name === defaultModel || m.name === `${defaultModel}:latest`);
-    res.json({...base, ok: true, models, defaultInstalled: installed});
+    const def = await defaultModel();
+    const installed = models.some(m => m.name === def || m.name === `${def}:latest`);
+    res.json({...base, ok: true, models, defaultModel: def, defaultInstalled: installed});
   } catch (e) {
-    res.json({...base, ok: false, models: [], error: e.status ? explainOllamaError(e.status, defaultModel) : unreachable()});
+    res.json({...base, ok: false, models: [], defaultModel: ai.defaultModel, error: e.status ? ai.explain(e.status, ai.defaultModel || 'the model') : ai.unreachable()});
   }
 });
 
 app.get('/api/models/:name/capabilities', auth, async (req, res) => {
-  res.json({capabilities: await capabilities(req.params.name)});
+  res.json({capabilities: await ai.capabilities(req.params.name)});
 });
 
 // ---------------------------------------------------------------------------
@@ -226,7 +180,9 @@ async function readAttachment(f) {
   const png = b.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
   const jpg = b[0] === 255 && b[1] === 216 && b[2] === 255;
   const webp = b.toString('ascii', 0, 4) === 'RIFF' && b.toString('ascii', 8, 12) === 'WEBP';
-  if (['.png', '.jpg', '.jpeg', '.webp'].includes(ext) && (png || jpg || webp)) return {image: b.toString('base64')};
+  if (['.png', '.jpg', '.jpeg', '.webp'].includes(ext) && (png || jpg || webp)) {
+    return {image: {data: b.toString('base64'), mime: png ? 'image/png' : jpg ? 'image/jpeg' : 'image/webp'}};
+  }
 
   let text;
   if (ext === '.pdf' && b.toString('ascii', 0, 5) === '%PDF-') {
@@ -270,7 +226,7 @@ app.post('/api/chat', auth, rateLimit({windowMs: 60_000, limit: 20, standardHead
 }, async (req, res) => {
   const s = req.study;
   const key = chatKey(req.body.course);
-  const model = typeof req.body.model === 'string' && /^[\w.:\/-]{1,100}$/.test(req.body.model) ? req.body.model : defaultModel;
+  const model = typeof req.body.model === 'string' && /^[\w.:\/-]{1,100}$/.test(req.body.model) ? req.body.model : await defaultModel();
   const mode = Object.hasOwn(MODES, req.body.mode) ? req.body.mode : 'chat';
   const courseName = typeof req.body.courseName === 'string' ? req.body.courseName.replace(/[\r\n]/g, ' ').slice(0, 120) : '';
 
@@ -303,10 +259,11 @@ app.post('/api/chat', auth, rateLimit({windowMs: 60_000, limit: 20, standardHead
       const files = (req.files || []).map(f => f.originalname.slice(0, 120));
       user = {role: 'user', content, display: question || '(attachment)', files, ...(images.length ? {images} : {})};
     }
+    if (!model) return res.status(502).json({error: `No model available on ${ai.label}. Set AI_MODEL or check the API key.`});
     if (user.images?.length) {
-      const caps = await capabilities(model);
+      const caps = await ai.capabilities(model);
       if (caps && !caps.includes('vision')) {
-        return res.status(400).json({error: `"${model}" cannot read images. Choose a vision model (for example gemma3, llava, qwen2.5vl, llama3.2-vision).`});
+        return res.status(400).json({error: `"${model}" cannot read images. Choose a vision model (for example ${ai.visionHint}).`});
       }
     }
 
@@ -315,18 +272,13 @@ app.post('/api/chat', auth, rateLimit({windowMs: 60_000, limit: 20, standardHead
 
     const abort = new AbortController();
     res.on('close', () => { if (!res.writableEnded) abort.abort(); });
-    const upstream = await ollama('/api/chat', {
-      method: 'POST',
-      body: JSON.stringify({model, stream: true, messages, keep_alive: keepAlive, options: {num_ctx: numCtx}}),
-      signal: AbortSignal.any([abort.signal, AbortSignal.timeout(timeoutMs)]),
-    });
-    if (!upstream.ok) {
-      let detail = '';
-      try { detail = (await upstream.json()).error || ''; } catch {}
-      const msg = upstream.status === 400 && /image|vision|multimodal/i.test(detail)
-        ? `"${model}" cannot read images. Choose a vision model.`
-        : explainOllamaError(upstream.status, model, detail);
-      return res.status(502).json({error: msg});
+    const stream = ai.chat(model, messages, AbortSignal.any([abort.signal, AbortSignal.timeout(timeoutMs)]));
+    let next;
+    try {
+      next = await stream.next(); // errors before the first word come back as a normal JSON error
+    } catch (e) {
+      if (e.status) return res.status(502).json({error: ai.explain(e.status, model, e.detail || '')});
+      throw e;
     }
 
     streaming = true;
@@ -338,28 +290,11 @@ app.post('/api/chat', auth, rateLimit({windowMs: 60_000, limit: 20, standardHead
     let answer = '';
     let stats = null;
     let thinkingSent = false;
-    const decoder = new TextDecoder();
-    let buffer = '';
-    for await (const chunk of upstream.body) {
-      buffer += decoder.decode(chunk, {stream: true});
-      let nl;
-      while ((nl = buffer.indexOf('\n')) >= 0) {
-        const line = buffer.slice(0, nl).trim();
-        buffer = buffer.slice(nl + 1);
-        if (!line) continue;
-        let part;
-        try { part = JSON.parse(line); } catch { continue; }
-        if (part.error) throw new Error(part.error);
-        if (part.message?.thinking && !thinkingSent) { thinkingSent = true; send({type: 'thinking'}); }
-        if (part.message?.content) { answer += part.message.content; send({type: 'delta', text: part.message.content}); }
-        if (part.done) {
-          stats = {
-            tokens: part.eval_count || 0,
-            seconds: part.total_duration ? +(part.total_duration / 1e9).toFixed(1) : null,
-            tokensPerSecond: part.eval_count && part.eval_duration ? +(part.eval_count / (part.eval_duration / 1e9)).toFixed(1) : null,
-          };
-        }
-      }
+    for (; !next.done; next = await stream.next()) {
+      const part = next.value;
+      if (part.type === 'thinking' && !thinkingSent) { thinkingSent = true; send({type: 'thinking'}); }
+      if (part.type === 'delta') { answer += part.text; send({type: 'delta', text: part.text}); }
+      if (part.type === 'done') stats = part.stats;
     }
     if (!answer.trim()) throw new Error('The model returned no text. Try again or choose another model.');
     if (regenerate) history.splice(-2);
@@ -370,7 +305,8 @@ app.post('/api/chat', auth, rateLimit({windowMs: 60_000, limit: 20, standardHead
     const aborted = e.name === 'AbortError' && res.destroyed;
     if (aborted) return; // the student pressed Stop or closed the page
     const msg = e.name === 'TimeoutError' ? 'The AI took too long. Try a shorter question or a smaller model.'
-      : e.cause?.code === 'ECONNREFUSED' || e.message === 'fetch failed' ? unreachable()
+      : e.status ? ai.explain(e.status, model, e.detail || '')
+      : e.cause?.code === 'ECONNREFUSED' || e.message === 'fetch failed' ? ai.unreachable()
       : e.message || 'Unable to process the request.';
     if (streaming) { res.write(JSON.stringify({type: 'error', error: msg}) + '\n'); res.end(); }
     else res.status(400).json({error: msg});
@@ -388,5 +324,5 @@ app.use((err, _req, res, _next) => {
 
 app.listen(process.env.PORT || 3000, '0.0.0.0', () => {
   console.log(`eLearning ready on http://localhost:${process.env.PORT || 3000}`);
-  console.log(`Ollama: ${isCloud ? 'Ollama Cloud' : ollamaHost} · default model: ${defaultModel}`);
+  console.log(`AI: ${ai.where} · default model: ${ai.defaultModel || '(chosen from the model list)'}`);
 });
