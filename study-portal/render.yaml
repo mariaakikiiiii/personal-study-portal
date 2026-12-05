@@ -11,9 +11,11 @@ services:
         value: production
       - key: NODE_VERSION
         value: 22.16.0
+      # Secrets: "sync: false" makes Render ask for the value in the dashboard.
+      # Never write the real password or API key in this file.
       - key: CHAT_PASSWORD
-        sync: MySuperChat123456
+        sync: false
       - key: OLLAMA_API_KEY
-        sync: 1d6712e726e84c2da315a803de3a36c5.a1fusMTj-E5uE0MYC115jC40
+        sync: false
       - key: OLLAMA_MODEL
         value: gemma4:31b
