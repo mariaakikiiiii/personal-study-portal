@@ -18,7 +18,7 @@ function mockOllama() {
     }
     if (req.url === '/api/chat') {
       state.received = JSON.parse(raw);
-      if (state.fail) { state.fail--; res.statusCode = 404; return res.end(JSON.stringify({error: 'model not found'})); }
+      if (state.fail) { state.fail--; res.statusCode = state.failStatus || 404; return res.end(JSON.stringify({error: 'model not found'})); }
       res.setHeader('Content-Type', 'application/x-ndjson');
       for (const word of ['Test ', 'explanation']) res.write(JSON.stringify({message: {role: 'assistant', content: word}, done: false}) + '\n');
       return res.end(JSON.stringify({message: {role: 'assistant', content: ''}, done: true, eval_count: 2, eval_duration: 1e9, total_duration: 2e9}) + '\n');
@@ -117,6 +117,16 @@ test('password boundary, models, streaming chat, uploads, history, regenerate an
     r = await fetch(base + '/api/chat', {method: 'POST', headers: auth, body: form});
     assert.equal(r.status, 502);
     assert.match((await r.json()).error, /ollama pull gemma3/);
+
+    // Paid-only model (402) explains the plan problem
+    state.fail = 1;
+    state.failStatus = 402;
+    form = new FormData();
+    form.append('message', 'Hi');
+    r = await fetch(base + '/api/chat', {method: 'POST', headers: auth, body: form});
+    assert.equal(r.status, 502);
+    assert.match((await r.json()).error, /paid plan/);
+    state.failStatus = 0;
 
     // History is kept per course
     let h = await (await fetch(base + '/api/history?course=gin421', {headers: {Cookie: cookie}})).json();

@@ -164,14 +164,15 @@ async function capabilities(model) {
   }
 }
 
-function explainOllamaError(status, model) {
+function explainOllamaError(status, model, detail = '') {
   if (status === 401 || status === 403) return 'Ollama rejected the API key or model access. Check OLLAMA_API_KEY.';
+  if (status === 402) return `Your Ollama account can't use "${model}" right now: it needs a paid plan, or your free usage has run out. Pick another model from the Model list, or check your plan and usage at ollama.com/settings.`;
   if (status === 404) return isCloud
     ? `Model "${model}" is not available on Ollama Cloud. Pick another model from the list.`
     : `Model "${model}" is not installed. Run:  ollama pull ${model}`;
   if (status === 429) return 'Ollama usage limit reached. Wait a little or check your plan.';
   if (status >= 500) return `Ollama had a problem (status ${status}). Try again, or pick a smaller model.`;
-  return `Ollama returned status ${status}.`;
+  return `Ollama returned status ${status}.${detail ? ` (${detail.slice(0, 200)})` : ''}`;
 }
 const unreachable = () => isCloud
   ? 'Could not reach Ollama Cloud. Check your internet connection.'
@@ -324,7 +325,7 @@ app.post('/api/chat', auth, rateLimit({windowMs: 60_000, limit: 20, standardHead
       try { detail = (await upstream.json()).error || ''; } catch {}
       const msg = upstream.status === 400 && /image|vision|multimodal/i.test(detail)
         ? `"${model}" cannot read images. Choose a vision model.`
-        : explainOllamaError(upstream.status, model);
+        : explainOllamaError(upstream.status, model, detail);
       return res.status(502).json({error: msg});
     }
 
