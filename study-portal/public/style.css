@@ -1,4 +1,4 @@
-/* Personal study portal — styled after the USEK eLearning Moodle theme (eadtraining). */
+/* eLearning — styled after the USEK eLearning Moodle theme (eadtraining). */
 :root {
   --primary: #00549e;
   --primary-hover: #0062b8;
@@ -257,14 +257,6 @@ body.editing .dropdown .edit-only { display: block !important; }
 .ai-card h2 { font-size: 18px; margin: 8px 0; line-height: 1.35; }
 .ai-card small { display: block; color: var(--muted); margin-top: 10px; font-size: 12.5px; }
 
-/* Home hero */
-.hero { background: linear-gradient(110deg, #003a70 0%, var(--primary) 45%, #0b8fc4 100%); color: #fff; position: relative; overflow: hidden; }
-.hero::after { content: ''; position: absolute; inset: 0; background-image: radial-gradient(circle at 85% 30%, rgb(255 255 255 / .14) 0 120px, transparent 121px), radial-gradient(circle at 95% 90%, rgb(255 255 255 / .08) 0 180px, transparent 181px); }
-.hero-inner { max-width: 1440px; margin: 0 auto; padding: 56px 28px; position: relative; z-index: 1; }
-.hero h1 { color: #fff; font-size: 34px; font-weight: 800; margin: 12px 0 8px; }
-.hero p { color: #dbeeff; font-size: 17px; max-width: 560px; }
-.hero-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 18px; }
-.pill { display: inline-block; background: rgb(255 255 255 / .16); border-radius: 999px; padding: 4px 12px; font-size: 12.5px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; }
 
 /* Course page */
 .course-banner { position: relative; min-height: 230px; display: flex; align-items: flex-end; overflow: hidden; }
@@ -315,11 +307,6 @@ body.editing .dropdown .edit-only { display: block !important; }
 .form-grid .block-header, .form-grid .row-actions { grid-column: 1 / -1; }
 .form-grid label, .modal label { display: flex; flex-direction: column; gap: 5px; font-size: 13.5px; font-weight: 600; color: #495057; }
 
-/* Footer */
-.site-footer { background: var(--primary); color: #fff; margin-top: 20px; }
-.footer-inner { max-width: 1440px; margin: 0 auto; padding: 32px 28px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
-.footer-inner strong { font-size: 17px; font-weight: 600; display: block; margin-bottom: 8px; }
-.footer-inner p { color: #d8e8f7; font-size: 14px; margin: 0; }
 
 /* Floating AI button */
 .ai-fab {
@@ -492,13 +479,10 @@ body.drawer-open .ai-fab { opacity: 0; pointer-events: none; }
   .row-img { width: 64px; min-height: 64px; }
   .event { flex-wrap: wrap; }
   .event .btn { order: 5; margin-left: 60px; }
-  .hero-inner { padding: 36px 16px; }
-  .hero h1 { font-size: 26px; }
   .banner-inner { padding: 24px 16px; }
   .course-banner h1 { font-size: 22px; }
   .form-grid { grid-template-columns: 1fr; }
   .add-topic { flex-direction: column; }
-  .footer-inner { grid-template-columns: 1fr; padding: 24px 16px; }
   .ai-fab span { display: none; }
   .ai-fab { padding: 14px; right: 16px; bottom: 16px; }
   .hint { display: none; }

@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: personal-study-portal
+    name: elearning
     runtime: node
     plan: free
     buildCommand: npm ci

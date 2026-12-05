@@ -1,4 +1,4 @@
-# Personal study portal + Ollama AI tutor
+# eLearning + Ollama AI tutor
 
 A personal study dashboard styled after the USEK eLearning (Moodle) dashboard, with an AI tutor that runs on **Ollama** — either the free Ollama app on your own computer or Ollama Cloud.
 

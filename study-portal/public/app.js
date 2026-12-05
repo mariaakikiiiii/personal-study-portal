@@ -394,7 +394,7 @@ function renderCourse(id) {
   currentCourse = c;
   c.lastAccess = Date.now();
   save();
-  document.title = `${courseLabel(c)} | Personal study portal`;
+  document.title = `${courseLabel(c)} | eLearning`;
   $('course-banner').className = `course-banner tone-${c.tone}`;
   $('crumb-course').textContent = c.code;
   $('course-title').textContent = courseFull(c);
@@ -505,7 +505,7 @@ function route() {
   $$('.view').forEach(v => { v.hidden = v.dataset.view !== name; });
   $$('[data-nav]').forEach(a => a.classList.toggle('active', a.dataset.nav === (name === 'course' ? 'courses' : name)));
   if (name === 'course') { renderCourse(id); selectTab('content'); }
-  else document.title = `${{home: 'Home', dashboard: 'Dashboard', courses: 'My courses'}[name]} | Personal study portal`;
+  else document.title = `${{home: 'Home', dashboard: 'Dashboard', courses: 'My courses'}[name]} | eLearning`;
   renderOverview();
   renderHomeAndRecent();
   window.scrollTo(0, 0);

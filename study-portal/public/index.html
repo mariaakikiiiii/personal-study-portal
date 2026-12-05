@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Dashboard | Personal study portal</title>
+  <title>Dashboard | eLearning</title>
   <link rel="icon" href="/usek-logo.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -39,7 +39,7 @@
 <a class="skip" href="#page">Skip to main content</a>
 
 <header class="navbar">
-  <a class="brand" href="#dashboard" aria-label="Personal study portal home">
+  <a class="brand" href="#dashboard" aria-label="eLearning home">
     <img src="/usek-logo.png" alt="USEK">
   </a>
   <nav class="primary-nav" aria-label="Site">
@@ -57,7 +57,7 @@
     <div class="menu-wrap">
       <button class="user-btn" id="user-btn" aria-haspopup="true" aria-expanded="false"><span class="avatar" id="avatar">S</span><svg class="caret"><use href="#i-caret"/></svg></button>
       <div class="popover menu" id="user-menu" hidden>
-        <div class="menu-head"><strong id="menu-name">Student</strong><small>Personal portal account</small></div>
+        <div class="menu-head"><strong id="menu-name">Student</strong><small>eLearning account</small></div>
         <button data-action="profile">Profile &amp; preferences</button>
         <button data-action="add-course">Add a course</button>
         <button data-action="add-event">New event</button>
@@ -74,17 +74,6 @@
 
   <!-- HOME ------------------------------------------------------------- -->
   <main class="view" data-view="home" hidden>
-    <section class="hero">
-      <div class="hero-inner">
-        <span class="pill">Personal study portal</span>
-        <h1>Welcome back, <span class="js-name">Student</span></h1>
-        <p>Your courses, deadlines and an AI tutor running on Ollama, all in one place.</p>
-        <div class="hero-actions">
-          <a class="btn btn-light" href="#dashboard">Go to dashboard</a>
-          <button class="btn btn-outline-light" data-open-ai>Ask the AI tutor</button>
-        </div>
-      </div>
-    </section>
     <div class="container">
       <section class="block">
         <div class="block-header"><h2>My courses</h2><a href="#courses" class="link">View all</a></div>
@@ -214,13 +203,6 @@
   </main>
 </div>
 
-<footer class="site-footer">
-  <div class="footer-inner">
-    <div><strong>Personal study portal</strong><p>Not affiliated with USEK. No connection to university accounts. Never enter your university password here.</p></div>
-    <div><strong>AI</strong><p id="footer-ai">Answers come from Ollama and can be wrong. Check important results.</p></div>
-    <div><strong>Data</strong><p>Courses, notes and events are stored only in this browser.</p></div>
-  </div>
-</footer>
 
 <!-- Floating launcher -->
 <button class="ai-fab" id="ai-fab" aria-label="Open AI study assistant"><svg><use href="#i-spark"/></svg><span>Ask AI</span></button>
@@ -235,7 +217,7 @@
   <form id="login" class="login">
     <div class="lock-icon"><svg><use href="#i-lock"/></svg></div>
     <h3>Unlock your assistant</h3>
-    <p>Enter your personal portal password (not your university password).</p>
+    <p>Enter your assistant password (not your university password).</p>
     <label for="password">Password</label>
     <input id="password" type="password" autocomplete="current-password" required minlength="16">
     <button class="btn btn-primary block-btn">Unlock</button>

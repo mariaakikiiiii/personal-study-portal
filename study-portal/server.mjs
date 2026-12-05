@@ -386,6 +386,6 @@ app.use((err, _req, res, _next) => {
 });
 
 app.listen(process.env.PORT || 3000, '0.0.0.0', () => {
-  console.log(`Study portal ready on http://localhost:${process.env.PORT || 3000}`);
+  console.log(`eLearning ready on http://localhost:${process.env.PORT || 3000}`);
   console.log(`Ollama: ${isCloud ? 'Ollama Cloud' : ollamaHost} · default model: ${defaultModel}`);
 });
